@@ -42,6 +42,8 @@ static ppa_client_handle_t ppa_srm_handle;
 #include "draw/sw/lv_draw_sw_utils.h"
 #endif
 
+#include "screenshot.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -391,6 +393,13 @@ static void read_keyboard(lv_indev_t* indev, lv_indev_data_t* data) {
                     }
                     break;
                 case INPUT_EVENT_TYPE_KEYBOARD:
+                    if ((event.args_keyboard.modifiers
+                         & BSP_INPUT_MODIFIER_CTRL)
+                        && (event.args_keyboard.ascii == 's'
+                            || event.args_keyboard.ascii == 'S')) {
+                        screenshot_save();
+                        break;
+                    }
                     data->state = LV_INDEV_STATE_PRESSED;
                     data->key = *((uint32_t*)event.args_keyboard.utf8);
                     break;

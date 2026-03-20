@@ -12,6 +12,7 @@ idf_component_register(
         "irc_ui.c"
         "irc_menu.c"
         "irc_settings.c"
+        "screenshot.c"
     PRIV_REQUIRES
         esp_lcd
         esp_timer
