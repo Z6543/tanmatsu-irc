@@ -30,7 +30,6 @@ static lcd_rgb_data_endian_t        display_data_endian;
 static QueueHandle_t                input_event_queue = NULL;
 
 static irc_config_t active_config;
-static bool wifi_ready = false;
 
 static void irc_event_handler(irc_event_t* event) {
     char buf[160];
@@ -48,7 +47,6 @@ static void irc_event_handler(irc_event_t* event) {
                                event->nick, event->message);
             break;
         case IRC_EVENT_JOIN:
-            // Add channel tab when we or someone joins
             irc_ui_add_channel(event->channel);
             snprintf(buf, sizeof(buf), "%s joined %s",
                      event->nick, event->channel);
@@ -57,7 +55,6 @@ static void irc_event_handler(irc_event_t* event) {
         case IRC_EVENT_PART:
             snprintf(buf, sizeof(buf), "%s left", event->nick);
             irc_ui_add_message(event->channel, "", buf);
-            // Remove tab if it's us parting
             if (strcmp(event->nick,
                        irc_client_get_nickname()) == 0) {
                 irc_ui_remove_channel(event->channel);
@@ -91,35 +88,6 @@ static void do_back(void) {
 static void connect_task(void* arg) {
     ESP_LOGI(TAG, "connect_task started");
 
-    if (!wifi_ready) {
-        irc_ui_set_status("Initializing WiFi...");
-        ESP_LOGI(TAG, "Initializing WiFi coprocessor");
-        if (wifi_remote_initialize() != ESP_OK) {
-            ESP_LOGE(TAG, "WiFi radio not responding");
-            irc_ui_set_status("WiFi unavailable");
-            irc_ui_hide_spinner();
-            vTaskDelete(NULL);
-            return;
-        }
-
-        irc_ui_set_status("Starting WiFi stack...");
-        ESP_LOGI(TAG, "Starting WiFi stack");
-        wifi_connection_init_stack();
-
-        irc_ui_set_status("Connecting to WiFi...");
-        ESP_LOGI(TAG, "Connecting to WiFi...");
-        if (wifi_connect_try_all() == ESP_OK) {
-            ESP_LOGI(TAG, "WiFi connected");
-            wifi_ready = true;
-        } else {
-            ESP_LOGW(TAG, "WiFi connection failed");
-            irc_ui_set_status("WiFi connection failed");
-            irc_ui_hide_spinner();
-            vTaskDelete(NULL);
-            return;
-        }
-    }
-
     char status_buf[160];
     snprintf(status_buf, sizeof(status_buf),
              "Connecting to %.127s:%d...",
@@ -137,10 +105,9 @@ static void connect_task(void* arg) {
     vTaskDelete(NULL);
 }
 
-static void do_connect(const irc_config_t* config) {
-    memcpy(&active_config, config, sizeof(irc_config_t));
+static void do_connect_async(void* arg) {
+    (void)arg;
 
-    // Switch to chat UI now (we're in LVGL task context, lock held)
     lv_group_t* group = lv_group_get_default();
     if (group) lv_group_remove_all_objs(group);
     lv_obj_t* chat_screen = lv_obj_create(NULL);
@@ -152,6 +119,17 @@ static void do_connect(const irc_config_t* config) {
     if (ret != pdPASS) {
         ESP_LOGE(TAG, "Failed to create connect task");
     }
+}
+
+static void do_connect(const irc_config_t* config) {
+    memcpy(&active_config, config, sizeof(irc_config_t));
+    lv_async_call(do_connect_async, NULL);
+}
+
+static void set_status_text(lv_obj_t* label, const char* text) {
+    lvgl_lock();
+    lv_label_set_text(label, text);
+    lvgl_unlock();
 }
 
 void app_main(void) {
@@ -188,9 +166,54 @@ void app_main(void) {
                  esp_err_to_name(sd_res));
     }
 
-    // Show settings menu — user presses Connect to proceed
+    // Show WiFi status screen during initialization
     lvgl_lock();
-    lv_obj_t* screen = lv_screen_active();
-    irc_menu_init(screen, do_connect);
+    lv_obj_t* boot_screen = lv_screen_active();
+    lv_obj_set_flex_flow(boot_screen, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(boot_screen, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_gap(boot_screen, 12, 0);
+
+    lv_obj_t* title = lv_label_create(boot_screen);
+    lv_label_set_text(title, "IRC Client");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_32, 0);
+
+    lv_obj_t* status = lv_label_create(boot_screen);
+    lv_label_set_text(status, "Initializing WiFi...");
+    lv_obj_set_width(status, lv_pct(80));
+    lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_CENTER, 0);
+    lvgl_unlock();
+
+    // Initialize WiFi coprocessor
+    ESP_LOGI(TAG, "Initializing WiFi coprocessor");
+    if (wifi_remote_initialize() != ESP_OK) {
+        ESP_LOGE(TAG, "WiFi radio not responding");
+        set_status_text(status, "WiFi radio not responding");
+        return;
+    }
+
+    set_status_text(status, "Starting WiFi stack...");
+    ESP_LOGI(TAG, "Starting WiFi stack");
+    wifi_connection_init_stack();
+
+    set_status_text(status, "Connecting to WiFi...");
+    ESP_LOGI(TAG, "Connecting to WiFi...");
+    if (wifi_connect_try_all() != ESP_OK) {
+        ESP_LOGW(TAG, "WiFi connection failed");
+        set_status_text(status, "WiFi connection failed");
+        return;
+    }
+
+    ESP_LOGI(TAG, "WiFi connected");
+    set_status_text(status, "WiFi connected");
+
+    // WiFi ready — switch to settings menu
+    lvgl_lock();
+    lv_group_t* group = lv_group_get_default();
+    if (group) lv_group_remove_all_objs(group);
+    lv_obj_t* menu_scr = lv_obj_create(NULL);
+    irc_menu_init(menu_scr, do_connect);
+    lv_screen_load(menu_scr);
     lvgl_unlock();
 }

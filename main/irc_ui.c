@@ -344,7 +344,7 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
                                   lv_color_hex(0x888888), 0);
     lv_obj_remove_flag(msg_panel, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Spinner overlay (shown during connection)
+    // Connection overlay (shown during connection)
     spinner_overlay = lv_obj_create(msg_panel);
     lv_obj_remove_style_all(spinner_overlay);
     lv_obj_set_size(spinner_overlay, lv_pct(100), lv_pct(100));
@@ -355,12 +355,25 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     lv_obj_set_flex_align(spinner_overlay, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(spinner_overlay, 12, 0);
+    lv_obj_set_style_pad_gap(spinner_overlay, 8, 0);
     lv_obj_remove_flag(spinner_overlay, LV_OBJ_FLAG_CLICKABLE);
 
-    lv_obj_t* spinner = lv_spinner_create(spinner_overlay);
-    lv_spinner_set_anim_params(spinner, 1000, 270);
-    lv_obj_set_size(spinner, 48, 48);
+    lv_obj_t* dots_label = lv_label_create(spinner_overlay);
+    lv_label_set_text(dots_label, ". . .");
+    lv_obj_set_style_text_color(dots_label,
+                                lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_font(dots_label,
+                                &lv_font_montserrat_32, 0);
+
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, dots_label);
+    lv_anim_set_values(&anim, 0, 255);
+    lv_anim_set_duration(&anim, 1200);
+    lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_exec_cb(&anim,
+        (lv_anim_exec_xcb_t)lv_obj_set_style_opa);
+    lv_anim_start(&anim);
 
     lv_obj_t* spin_label = lv_label_create(spinner_overlay);
     lv_label_set_text(spin_label, "Connecting...");
