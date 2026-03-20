@@ -11,6 +11,8 @@
 
 // Custom key codes for function keys not in lv_key_t
 #define BSP_KEY_F3  0xF3
+#define BSP_KEY_F5  0xF5
+#define BSP_KEY_F6  0xF6
 
 typedef struct {
     uint32_t   key;

@@ -30,6 +30,9 @@ static lv_obj_t* server_label;
 static lv_obj_t* msg_panel;
 static lv_obj_t* input_textarea;
 static lv_obj_t* spinner_overlay;
+static lv_obj_t* hint_bar;
+
+#define SCROLL_AMOUNT 80
 
 static irc_ui_back_cb_t back_callback;
 
@@ -249,11 +252,42 @@ static void remove_channel_async(void* data) {
     free(pc);
 }
 
+static void set_opa_anim_cb(void* obj, int32_t value) {
+    lv_obj_set_style_opa((lv_obj_t*)obj, (lv_opa_t)value, 0);
+}
+
+static void scroll_active_channel(int32_t amount) {
+    if (active_idx < 0 || active_idx >= num_channels) return;
+    lv_obj_t* cont = channels[active_idx].msg_container;
+    lv_obj_scroll_by(cont, 0, amount, LV_ANIM_ON);
+}
+
 static void on_key(lv_event_t* e) {
     uint32_t key = lv_event_get_key(e);
     if (key == LV_KEY_HOME && back_callback) {
         ESP_LOGI(TAG, "F1 pressed, returning to menu");
         back_callback();
+        return;
+    }
+    if (key == LV_KEY_END) {
+        scroll_active_channel(SCROLL_AMOUNT);
+        return;
+    }
+    if (key == BSP_KEY_F3) {
+        scroll_active_channel(-SCROLL_AMOUNT);
+        return;
+    }
+    if (key == BSP_KEY_F5 && num_channels > 0) {
+        int prev = (active_idx > 0) ? active_idx - 1
+                                    : num_channels - 1;
+        switch_to_channel(prev);
+        return;
+    }
+    if (key == BSP_KEY_F6 && num_channels > 0) {
+        int next = (active_idx < num_channels - 1)
+                       ? active_idx + 1 : 0;
+        switch_to_channel(next);
+        return;
     }
 }
 
@@ -371,8 +405,7 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     lv_anim_set_values(&anim, 0, 255);
     lv_anim_set_duration(&anim, 1200);
     lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_exec_cb(&anim,
-        (lv_anim_exec_xcb_t)lv_obj_set_style_opa);
+    lv_anim_set_exec_cb(&anim, set_opa_anim_cb);
     lv_anim_start(&anim);
 
     lv_obj_t* spin_label = lv_label_create(spinner_overlay);
@@ -404,6 +437,22 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
                         LV_EVENT_READY, NULL);
     lv_obj_add_event_cb(input_textarea, on_key,
                         LV_EVENT_KEY, NULL);
+
+    // Fn key hint bar
+    hint_bar = lv_label_create(screen);
+    lv_label_set_text(hint_bar,
+                      "F1:Back  F2:PgUp  F3:PgDn"
+                      "  F5:Prev  F6:Next");
+    lv_obj_set_width(hint_bar, lv_pct(100));
+    lv_obj_set_style_text_align(hint_bar,
+                                LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_bg_color(hint_bar,
+                              lv_color_hex(0x222222), 0);
+    lv_obj_set_style_bg_opa(hint_bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(hint_bar,
+                                lv_color_hex(0x999999), 0);
+    lv_obj_set_style_pad_ver(hint_bar, 2, 0);
+    lv_obj_set_height(hint_bar, LV_SIZE_CONTENT);
 
     lv_group_t* group = lv_group_get_default();
     if (group) {

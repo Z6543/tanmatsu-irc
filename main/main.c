@@ -51,6 +51,10 @@ static void irc_event_handler(irc_event_t* event) {
             snprintf(buf, sizeof(buf), "%s joined %s",
                      event->nick, event->channel);
             irc_ui_add_message(event->channel, "", buf);
+            if (strcmp(event->nick,
+                       irc_client_get_nickname()) == 0) {
+                irc_ui_set_active_channel(event->channel);
+            }
             break;
         case IRC_EVENT_PART:
             snprintf(buf, sizeof(buf), "%s left", event->nick);

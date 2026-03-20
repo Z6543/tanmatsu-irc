@@ -68,11 +68,11 @@ static SemaphoreHandle_t tearing_effect_semaphore = NULL;
 static SemaphoreHandle_t ppa_done_semaphore = NULL;
 
 void lvgl_lock(void) {
-    _lock_acquire(&lvgl_api_lock);
+    _lock_acquire_recursive(&lvgl_api_lock);
 }
 
 void lvgl_unlock(void) {
-    _lock_release(&lvgl_api_lock);
+    _lock_release_recursive(&lvgl_api_lock);
 }
 
 lv_display_t* lvgl_get_display(void) {
@@ -369,12 +369,18 @@ static void read_keyboard(lv_indev_t* indev, lv_indev_data_t* data) {
                             data->key   = BSP_KEY_F3;
                             data->state = event.args_navigation.state;
                             break;
+                        case BSP_INPUT_NAVIGATION_KEY_F5:
+                            data->key   = BSP_KEY_F5;
+                            data->state = event.args_navigation.state;
+                            break;
+                        case BSP_INPUT_NAVIGATION_KEY_F6:
+                            data->key   = BSP_KEY_F6;
+                            data->state = event.args_navigation.state;
+                            break;
                         case BSP_INPUT_NAVIGATION_KEY_SPACE_L:
                         case BSP_INPUT_NAVIGATION_KEY_SPACE_M:
                         case BSP_INPUT_NAVIGATION_KEY_SPACE_R:
                         case BSP_INPUT_NAVIGATION_KEY_F4:
-                        case BSP_INPUT_NAVIGATION_KEY_F5:
-                        case BSP_INPUT_NAVIGATION_KEY_F6:
                         case BSP_INPUT_NAVIGATION_KEY_VOLUME_UP:
                         case BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN:
                         case BSP_INPUT_NAVIGATION_KEY_SUPER:
