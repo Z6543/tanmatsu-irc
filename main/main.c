@@ -7,7 +7,9 @@
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "hal/lcd_types.h"
+#include "esp_vfs_fat.h"
 #include "nvs_flash.h"
+#include "wear_levelling.h"
 #include "wifi_connection.h"
 #include "wifi_remote.h"
 
@@ -162,6 +164,21 @@ void app_main(void) {
     lvgl_init(display_h_res, display_v_res, display_color_format,
               display_lcd_panel, display_lcd_panel_io,
               input_event_queue);
+
+    // Mount internal FAT filesystem (for icons)
+    static wl_handle_t wl_handle = WL_INVALID_HANDLE;
+    esp_vfs_fat_mount_config_t fat_cfg = {
+        .format_if_mount_failed   = false,
+        .max_files                = 5,
+        .allocation_unit_size     = CONFIG_WL_SECTOR_SIZE,
+        .disk_status_check_enable = false,
+    };
+    res = esp_vfs_fat_spiflash_mount_rw_wl(
+        "/int", "locfd", &fat_cfg, &wl_handle);
+    if (res != ESP_OK) {
+        ESP_LOGW(TAG, "Internal FAT not available: %s",
+                 esp_err_to_name(res));
+    }
 
     // Mount SD card (non-fatal)
     esp_err_t sd_res = sdcard_init();

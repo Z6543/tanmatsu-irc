@@ -438,21 +438,45 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     lv_obj_add_event_cb(input_textarea, on_key,
                         LV_EVENT_KEY, NULL);
 
-    // Fn key hint bar
-    hint_bar = lv_label_create(screen);
-    lv_label_set_text(hint_bar,
-                      "F1:Back  F2:PgUp  F3:PgDn"
-                      "  F5:Prev  F6:Next");
+    // Fn key hint bar with icons
+    hint_bar = lv_obj_create(screen);
+    lv_obj_remove_style_all(hint_bar);
     lv_obj_set_width(hint_bar, lv_pct(100));
-    lv_obj_set_style_text_align(hint_bar,
-                                LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_height(hint_bar, 20);
+    lv_obj_set_flex_flow(hint_bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(hint_bar, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_gap(hint_bar, 2, 0);
     lv_obj_set_style_bg_color(hint_bar,
                               lv_color_hex(0x222222), 0);
     lv_obj_set_style_bg_opa(hint_bar, LV_OPA_COVER, 0);
-    lv_obj_set_style_text_color(hint_bar,
-                                lv_color_hex(0x999999), 0);
-    lv_obj_set_style_pad_ver(hint_bar, 2, 0);
-    lv_obj_set_height(hint_bar, LV_SIZE_CONTENT);
+    lv_obj_remove_flag(hint_bar, LV_OBJ_FLAG_SCROLLABLE);
+
+    static const struct {
+        const char* icon;
+        const char* text;
+    } hints[] = {
+        {"A:/int/icons/f1.png", "Back"},
+        {"A:/int/icons/f2.png", "PgUp"},
+        {"A:/int/icons/f3.png", "PgDn"},
+        {"A:/int/icons/f5.png", "Prev"},
+        {"A:/int/icons/f6.png", "Next"},
+    };
+    for (int i = 0; i < 5; i++) {
+        if (i > 0) {
+            lv_obj_t* sp = lv_obj_create(hint_bar);
+            lv_obj_remove_style_all(sp);
+            lv_obj_set_size(sp, 6, 1);
+        }
+        lv_obj_t* img = lv_image_create(hint_bar);
+        lv_image_set_src(img, hints[i].icon);
+        lv_image_set_scale(img, 128);
+        lv_obj_t* lbl = lv_label_create(hint_bar);
+        lv_label_set_text(lbl, hints[i].text);
+        lv_obj_set_style_text_color(lbl,
+                                    lv_color_hex(0x999999), 0);
+    }
 
     lv_group_t* group = lv_group_get_default();
     if (group) {
