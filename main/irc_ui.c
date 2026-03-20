@@ -524,10 +524,19 @@ void irc_ui_remove_channel(const char* channel) {
     lvgl_unlock();
 }
 
-void irc_ui_set_active_channel(const char* channel) {
-    lvgl_lock();
-    int idx = find_channel(channel);
+static void set_active_channel_async(void* data) {
+    pending_channel_t* pc = (pending_channel_t*)data;
+    int idx = find_channel(pc->name);
     if (idx >= 0) switch_to_channel(idx);
+    free(pc);
+}
+
+void irc_ui_set_active_channel(const char* channel) {
+    pending_channel_t* pc = calloc(1, sizeof(pending_channel_t));
+    if (!pc) return;
+    strncpy(pc->name, channel, sizeof(pc->name) - 1);
+    lvgl_lock();
+    lv_async_call(set_active_channel_async, pc);
     lvgl_unlock();
 }
 
