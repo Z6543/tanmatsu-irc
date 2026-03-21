@@ -1,5 +1,6 @@
 #include "irc_client.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <netdb.h>
@@ -90,17 +91,25 @@ static void dispatch_event(irc_event_type_t type, const char* nick,
                            const char* channel, const char* message) {
     if (!client_callback) return;
 
-    irc_event_t event = {.type = type};
+    irc_event_t* event = calloc(1, sizeof(irc_event_t));
+    if (!event) {
+        ESP_LOGE(TAG, "Failed to allocate event");
+        return;
+    }
+    event->type = type;
     if (nick) {
-        strncpy(event.nick, nick, sizeof(event.nick) - 1);
+        strncpy(event->nick, nick, sizeof(event->nick) - 1);
     }
     if (channel) {
-        strncpy(event.channel, channel, sizeof(event.channel) - 1);
+        strncpy(event->channel, channel,
+                sizeof(event->channel) - 1);
     }
     if (message) {
-        strncpy(event.message, message, sizeof(event.message) - 1);
+        strncpy(event->message, message,
+                sizeof(event->message) - 1);
     }
-    client_callback(&event);
+    client_callback(event);
+    free(event);
 }
 
 static void handle_line(char* line) {
