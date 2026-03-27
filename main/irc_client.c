@@ -14,9 +14,12 @@
 
 static const char* TAG = "irc";
 
-#define IRC_RECV_BUF_SIZE 2048
-#define IRC_SEND_BUF_SIZE 1024
-#define IRC_TASK_STACK    (8 * 1024)
+#define IRC_RECV_BUF_SIZE    2048
+#define IRC_SEND_BUF_SIZE    1024
+#define IRC_TASK_STACK       (16 * 1024)
+#define IRC_RECONNECT_MIN_MS 2000
+#define IRC_RECONNECT_MAX_MS 30000
+#define IRC_MAX_RETRIES      10
 
 static irc_config_t   client_config;
 static irc_event_cb_t client_callback;
@@ -285,18 +288,8 @@ static esp_err_t irc_connect(void) {
     return ESP_OK;
 }
 
-static void irc_recv_task(void* arg) {
-    char buf[IRC_RECV_BUF_SIZE];
+static void irc_recv_loop(char* buf) {
     size_t buf_pos = 0;
-
-    esp_err_t err = irc_connect();
-    if (err != ESP_OK) {
-        dispatch_event(IRC_EVENT_ERROR, NULL, NULL,
-                       "Connection failed");
-        dispatch_event(IRC_EVENT_DISCONNECTED, NULL, NULL, NULL);
-        vTaskDelete(NULL);
-        return;
-    }
 
     irc_send_raw("NICK %s\r\n", client_config.nickname);
     irc_send_raw("USER %s 0 * :%s\r\n",
@@ -304,7 +297,7 @@ static void irc_recv_task(void* arg) {
 
     while (running) {
         int n = irc_read(buf + buf_pos,
-                         sizeof(buf) - buf_pos - 1);
+                         IRC_RECV_BUF_SIZE - buf_pos - 1);
         if (n <= 0) {
             ESP_LOGW(TAG, "Connection lost (read=%d)", n);
             break;
@@ -326,9 +319,66 @@ static void irc_recv_task(void* arg) {
         }
         buf_pos = remaining;
     }
+}
 
-    irc_close();
+static void irc_recv_task(void* arg) {
+    char* buf = malloc(IRC_RECV_BUF_SIZE);
+    if (!buf) {
+        ESP_LOGE(TAG, "Failed to allocate receive buffer");
+        dispatch_event(IRC_EVENT_ERROR, NULL, NULL,
+                       "Out of memory");
+        dispatch_event(IRC_EVENT_DISCONNECTED, NULL, NULL, NULL);
+        vTaskDelete(NULL);
+        return;
+    }
+
+    int retries = 0;
+    uint32_t delay_ms = IRC_RECONNECT_MIN_MS;
+
+    while (running && retries < IRC_MAX_RETRIES) {
+        if (retries > 0) {
+            char msg[64];
+            snprintf(msg, sizeof(msg),
+                     "Reconnecting in %lus... (attempt %d/%d)",
+                     (unsigned long)(delay_ms / 1000),
+                     retries + 1, IRC_MAX_RETRIES);
+            ESP_LOGI(TAG, "%s", msg);
+            dispatch_event(IRC_EVENT_SERVER_MSG, NULL, NULL, msg);
+            vTaskDelay(pdMS_TO_TICKS(delay_ms));
+            if (!running) break;
+            delay_ms *= 2;
+            if (delay_ms > IRC_RECONNECT_MAX_MS) {
+                delay_ms = IRC_RECONNECT_MAX_MS;
+            }
+        }
+
+        esp_err_t err = irc_connect();
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Connection failed (attempt %d/%d)",
+                     retries + 1, IRC_MAX_RETRIES);
+            dispatch_event(IRC_EVENT_ERROR, NULL, NULL,
+                           "Connection failed");
+            retries++;
+            continue;
+        }
+
+        retries = 0;
+        delay_ms = IRC_RECONNECT_MIN_MS;
+        irc_recv_loop(buf);
+        irc_close();
+
+        if (!running) break;
+        retries++;
+    }
+
+    if (retries >= IRC_MAX_RETRIES) {
+        dispatch_event(IRC_EVENT_ERROR, NULL, NULL,
+                       "Max reconnection attempts reached");
+    }
+
+    free(buf);
     dispatch_event(IRC_EVENT_DISCONNECTED, NULL, NULL, NULL);
+    running = false;
     recv_task_handle = NULL;
     vTaskDelete(NULL);
 }
