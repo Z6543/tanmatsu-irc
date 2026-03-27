@@ -109,15 +109,17 @@ static void add_msg_to_channel(int idx, const char* nick,
     if (idx < 0 || idx >= num_channels) return;
     channel_window_t* ch = &channels[idx];
 
-    char line[576];
+    char* line = malloc(576);
+    if (!line) return;
     if (nick && nick[0] != '\0') {
-        snprintf(line, sizeof(line), "<%s> %s", nick, text);
+        snprintf(line, 576, "<%s> %s", nick, text);
     } else {
-        snprintf(line, sizeof(line), "* %s", text);
+        snprintf(line, 576, "* %s", text);
     }
 
     lv_obj_t* label = lv_label_create(ch->msg_container);
     lv_label_set_text(label, line);
+    free(line);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(label, lv_pct(100));
     ch->msg_count++;
@@ -126,7 +128,7 @@ static void add_msg_to_channel(int idx, const char* nick,
 
     if (idx == active_idx) {
         lv_obj_scroll_to_y(ch->msg_container,
-                           LV_COORD_MAX, LV_ANIM_ON);
+                           LV_COORD_MAX, LV_ANIM_OFF);
     }
 }
 

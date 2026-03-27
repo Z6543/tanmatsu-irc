@@ -307,10 +307,14 @@ static void irc_recv_loop(char* buf) {
 
         char* line_start = buf;
         char* crlf;
+        int line_count = 0;
         while ((crlf = strstr(line_start, "\r\n")) != NULL) {
             *crlf = '\0';
             handle_line(line_start);
             line_start = crlf + 2;
+            if (++line_count % 5 == 0) {
+                vTaskDelay(pdMS_TO_TICKS(10));
+            }
         }
 
         size_t remaining = buf_pos - (line_start - buf);
