@@ -13,10 +13,14 @@ idf_component_register(
         "irc_menu.c"
         "irc_settings.c"
         "screenshot.c"
+        "ethernet.c"
     PRIV_REQUIRES
         esp_lcd
         esp_timer
         driver
+        esp_eth
+        esp_event
+        esp_netif
         esp_psram
         fatfs
         sdmmc

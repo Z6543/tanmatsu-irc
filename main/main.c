@@ -13,6 +13,9 @@
 #include "wifi_connection.h"
 #include "wifi_remote.h"
 
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "ethernet.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lvgl.h"
@@ -187,7 +190,7 @@ void app_main(void) {
                  esp_err_to_name(sd_res));
     }
 
-    // Show WiFi status screen during initialization
+    // Show boot status screen
     lvgl_lock();
     lv_obj_t* boot_screen = lv_screen_active();
     lv_obj_set_flex_flow(boot_screen, LV_FLEX_FLOW_COLUMN);
@@ -201,35 +204,70 @@ void app_main(void) {
     lv_obj_set_style_text_font(title, &lv_font_montserrat_32, 0);
 
     lv_obj_t* status = lv_label_create(boot_screen);
-    lv_label_set_text(status, "Initializing WiFi...");
+    lv_label_set_text(status, "Initializing network...");
     lv_obj_set_width(status, lv_pct(80));
     lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_CENTER, 0);
     lvgl_unlock();
 
-    // Initialize WiFi coprocessor
+    bool network_ok = false;
+    bool wifi_stack_up = false;
+
+    // Try WiFi first
+    set_status_text(status, "Initializing WiFi...");
     ESP_LOGI(TAG, "Initializing WiFi coprocessor");
-    if (wifi_remote_initialize() != ESP_OK) {
-        ESP_LOGE(TAG, "WiFi radio not responding");
-        set_status_text(status, "WiFi radio not responding");
-        return;
+    if (wifi_remote_initialize() == ESP_OK) {
+        set_status_text(status, "Starting WiFi stack...");
+        wifi_connection_init_stack();
+        wifi_stack_up = true;
+
+        set_status_text(status, "Connecting to WiFi...");
+        if (wifi_connect_try_all() == ESP_OK) {
+            ESP_LOGI(TAG, "WiFi connected");
+            set_status_text(status, "WiFi connected");
+            network_ok = true;
+        } else {
+            ESP_LOGW(TAG, "WiFi connection failed");
+        }
+    } else {
+        ESP_LOGW(TAG, "WiFi radio not responding");
     }
 
-    set_status_text(status, "Starting WiFi stack...");
-    ESP_LOGI(TAG, "Starting WiFi stack");
-    wifi_connection_init_stack();
-
-    set_status_text(status, "Connecting to WiFi...");
-    ESP_LOGI(TAG, "Connecting to WiFi...");
-    if (wifi_connect_try_all() != ESP_OK) {
-        ESP_LOGW(TAG, "WiFi connection failed");
-        set_status_text(status, "WiFi connection failed");
-        return;
+    // Init netif/event loop if WiFi stack didn't do it
+    if (!wifi_stack_up) {
+        esp_netif_init();
+        esp_event_loop_create_default();
     }
 
-    ESP_LOGI(TAG, "WiFi connected");
-    set_status_text(status, "WiFi connected");
+    // Try Ethernet (W5500 on J4 PMOD) if available
+    if (!network_ok) {
+        set_status_text(status, "Trying Ethernet...");
+    }
+    esp_err_t eth_res = ethernet_init();
+    if (eth_res == ESP_OK) {
+        ESP_LOGI(TAG, "Ethernet initialized, waiting for IP...");
+        if (!network_ok) {
+            // Wait up to 5 seconds for Ethernet IP
+            for (int i = 0; i < 50 && !ethernet_connected(); i++) {
+                vTaskDelay(pdMS_TO_TICKS(100));
+            }
+            if (ethernet_connected()) {
+                ESP_LOGI(TAG, "Ethernet connected");
+                set_status_text(status, "Ethernet connected");
+                network_ok = true;
+            }
+        }
+    } else if (eth_res != ESP_ERR_NOT_FOUND) {
+        ESP_LOGW(TAG, "Ethernet init failed: %s",
+                 esp_err_to_name(eth_res));
+    }
 
-    // WiFi ready — switch to settings menu
+    if (!network_ok) {
+        set_status_text(status, "No network available");
+        ESP_LOGW(TAG, "No network connectivity");
+        vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+
+    // Switch to settings menu (even without network)
     lvgl_lock();
     lv_group_t* group = lv_group_get_default();
     if (group) lv_group_remove_all_objs(group);
