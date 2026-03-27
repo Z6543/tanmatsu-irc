@@ -1,7 +1,7 @@
 menu "IRC Client Configuration"
     config IRC_SERVER_HOST
         string "IRC server hostname"
-        default "irc.libera.chat"
+        default "irc.oftc.net"
 
     config IRC_SERVER_PORT
         int "IRC server port"
@@ -17,5 +17,5 @@ menu "IRC Client Configuration"
 
     config IRC_CHANNEL
         string "Channel (with #)"
-        default "#tanmatsu"
+        default "#why2025"
 endmenu

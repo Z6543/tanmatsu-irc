@@ -7,3 +7,4 @@ dependencies:
     git: https://github.com/Orange-Murker/lvgl.git
     version: badge
   espressif/libpng: "^1.6.39~1"
+  espressif/usb_host_hid: "^1.0.1"

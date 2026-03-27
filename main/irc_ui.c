@@ -30,6 +30,9 @@ static lv_obj_t* server_label;
 static lv_obj_t* msg_panel;
 static lv_obj_t* input_textarea;
 static lv_obj_t* spinner_overlay;
+static lv_obj_t* hint_bar;
+
+#define SCROLL_AMOUNT 80
 
 static irc_ui_back_cb_t back_callback;
 
@@ -106,15 +109,17 @@ static void add_msg_to_channel(int idx, const char* nick,
     if (idx < 0 || idx >= num_channels) return;
     channel_window_t* ch = &channels[idx];
 
-    char line[576];
+    char* line = malloc(576);
+    if (!line) return;
     if (nick && nick[0] != '\0') {
-        snprintf(line, sizeof(line), "<%s> %s", nick, text);
+        snprintf(line, 576, "<%s> %s", nick, text);
     } else {
-        snprintf(line, sizeof(line), "* %s", text);
+        snprintf(line, 576, "* %s", text);
     }
 
     lv_obj_t* label = lv_label_create(ch->msg_container);
     lv_label_set_text(label, line);
+    free(line);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(label, lv_pct(100));
     ch->msg_count++;
@@ -123,7 +128,7 @@ static void add_msg_to_channel(int idx, const char* nick,
 
     if (idx == active_idx) {
         lv_obj_scroll_to_y(ch->msg_container,
-                           LV_COORD_MAX, LV_ANIM_ON);
+                           LV_COORD_MAX, LV_ANIM_OFF);
     }
 }
 
@@ -249,11 +254,42 @@ static void remove_channel_async(void* data) {
     free(pc);
 }
 
+static void set_opa_anim_cb(void* obj, int32_t value) {
+    lv_obj_set_style_opa((lv_obj_t*)obj, (lv_opa_t)value, 0);
+}
+
+static void scroll_active_channel(int32_t amount) {
+    if (active_idx < 0 || active_idx >= num_channels) return;
+    lv_obj_t* cont = channels[active_idx].msg_container;
+    lv_obj_scroll_by(cont, 0, amount, LV_ANIM_ON);
+}
+
 static void on_key(lv_event_t* e) {
     uint32_t key = lv_event_get_key(e);
     if (key == LV_KEY_HOME && back_callback) {
         ESP_LOGI(TAG, "F1 pressed, returning to menu");
         back_callback();
+        return;
+    }
+    if (key == LV_KEY_END) {
+        scroll_active_channel(SCROLL_AMOUNT);
+        return;
+    }
+    if (key == BSP_KEY_F3) {
+        scroll_active_channel(-SCROLL_AMOUNT);
+        return;
+    }
+    if (key == BSP_KEY_F5 && num_channels > 0) {
+        int prev = (active_idx > 0) ? active_idx - 1
+                                    : num_channels - 1;
+        switch_to_channel(prev);
+        return;
+    }
+    if (key == BSP_KEY_F6 && num_channels > 0) {
+        int next = (active_idx < num_channels - 1)
+                       ? active_idx + 1 : 0;
+        switch_to_channel(next);
+        return;
     }
 }
 
@@ -344,7 +380,7 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
                                   lv_color_hex(0x888888), 0);
     lv_obj_remove_flag(msg_panel, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Spinner overlay (shown during connection)
+    // Connection overlay (shown during connection)
     spinner_overlay = lv_obj_create(msg_panel);
     lv_obj_remove_style_all(spinner_overlay);
     lv_obj_set_size(spinner_overlay, lv_pct(100), lv_pct(100));
@@ -355,12 +391,24 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     lv_obj_set_flex_align(spinner_overlay, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(spinner_overlay, 12, 0);
+    lv_obj_set_style_pad_gap(spinner_overlay, 8, 0);
     lv_obj_remove_flag(spinner_overlay, LV_OBJ_FLAG_CLICKABLE);
 
-    lv_obj_t* spinner = lv_spinner_create(spinner_overlay);
-    lv_spinner_set_anim_params(spinner, 1000, 270);
-    lv_obj_set_size(spinner, 48, 48);
+    lv_obj_t* dots_label = lv_label_create(spinner_overlay);
+    lv_label_set_text(dots_label, ". . .");
+    lv_obj_set_style_text_color(dots_label,
+                                lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_font(dots_label,
+                                &lv_font_montserrat_32, 0);
+
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, dots_label);
+    lv_anim_set_values(&anim, 0, 255);
+    lv_anim_set_duration(&anim, 1200);
+    lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_exec_cb(&anim, set_opa_anim_cb);
+    lv_anim_start(&anim);
 
     lv_obj_t* spin_label = lv_label_create(spinner_overlay);
     lv_label_set_text(spin_label, "Connecting...");
@@ -391,6 +439,46 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
                         LV_EVENT_READY, NULL);
     lv_obj_add_event_cb(input_textarea, on_key,
                         LV_EVENT_KEY, NULL);
+
+    // Fn key hint bar with icons
+    hint_bar = lv_obj_create(screen);
+    lv_obj_remove_style_all(hint_bar);
+    lv_obj_set_width(hint_bar, lv_pct(100));
+    lv_obj_set_height(hint_bar, 20);
+    lv_obj_set_flex_flow(hint_bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(hint_bar, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_gap(hint_bar, 2, 0);
+    lv_obj_set_style_bg_color(hint_bar,
+                              lv_color_hex(0x222222), 0);
+    lv_obj_set_style_bg_opa(hint_bar, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(hint_bar, LV_OBJ_FLAG_SCROLLABLE);
+
+    static const struct {
+        const char* icon;
+        const char* text;
+    } hints[] = {
+        {"A:/int/icons/f1.png", "Back"},
+        {"A:/int/icons/f2.png", "PgUp"},
+        {"A:/int/icons/f3.png", "PgDn"},
+        {"A:/int/icons/f5.png", "Prev"},
+        {"A:/int/icons/f6.png", "Next"},
+    };
+    for (int i = 0; i < 5; i++) {
+        if (i > 0) {
+            lv_obj_t* sp = lv_obj_create(hint_bar);
+            lv_obj_remove_style_all(sp);
+            lv_obj_set_size(sp, 6, 1);
+        }
+        lv_obj_t* img = lv_image_create(hint_bar);
+        lv_image_set_src(img, hints[i].icon);
+        lv_image_set_scale(img, 128);
+        lv_obj_t* lbl = lv_label_create(hint_bar);
+        lv_label_set_text(lbl, hints[i].text);
+        lv_obj_set_style_text_color(lbl,
+                                    lv_color_hex(0x999999), 0);
+    }
 
     lv_group_t* group = lv_group_get_default();
     if (group) {
@@ -462,10 +550,19 @@ void irc_ui_remove_channel(const char* channel) {
     lvgl_unlock();
 }
 
-void irc_ui_set_active_channel(const char* channel) {
-    lvgl_lock();
-    int idx = find_channel(channel);
+static void set_active_channel_async(void* data) {
+    pending_channel_t* pc = (pending_channel_t*)data;
+    int idx = find_channel(pc->name);
     if (idx >= 0) switch_to_channel(idx);
+    free(pc);
+}
+
+void irc_ui_set_active_channel(const char* channel) {
+    pending_channel_t* pc = calloc(1, sizeof(pending_channel_t));
+    if (!pc) return;
+    strncpy(pc->name, channel, sizeof(pc->name) - 1);
+    lvgl_lock();
+    lv_async_call(set_active_channel_async, pc);
     lvgl_unlock();
 }
 
