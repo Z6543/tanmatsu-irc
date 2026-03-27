@@ -23,8 +23,15 @@
 #include "irc_client.h"
 #include "irc_menu.h"
 #include "irc_ui.h"
+#include "usb_keyboard.h"
 
 static char const TAG[] = "main";
+
+// Bridge naming mismatch between esp-hosted and tanmatsu-wifi components
+extern esp_err_t hosted_sdio_reset_slave_callback(void);
+int hosted_reset_slave_callback(void) {
+    return (int)hosted_sdio_reset_slave_callback();
+}
 
 static esp_lcd_panel_handle_t       display_lcd_panel    = NULL;
 static esp_lcd_panel_io_handle_t    display_lcd_panel_io = NULL;
@@ -167,6 +174,12 @@ void app_main(void) {
     lvgl_init(display_h_res, display_v_res, display_color_format,
               display_lcd_panel, display_lcd_panel_io,
               input_event_queue);
+
+    esp_err_t usb_res = usb_keyboard_init();
+    if (usb_res != ESP_OK) {
+        ESP_LOGW(TAG, "USB keyboard init failed: %s",
+                 esp_err_to_name(usb_res));
+    }
 
     // Mount internal FAT filesystem (for icons)
     static wl_handle_t wl_handle = WL_INVALID_HANDLE;
