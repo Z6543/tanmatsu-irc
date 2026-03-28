@@ -24,6 +24,18 @@ IRC client application for the [Tanmatsu](https://nicolaielectronics.nl/tanmatsu
 - ESP-IDF v5.5.1 at `/SSD/tanmatsu/esp-idf` (or run `make prepare` to clone and install it)
 - `clang-format` for formatting
 
+## Cloning
+
+```bash
+git clone --recurse-submodules git@github.com:Z6543/tanmatsu-template-irc.git
+```
+
+If you already cloned without submodules:
+
+```bash
+git submodule update --init
+```
+
 ## Build
 
 ```bash
@@ -57,12 +69,12 @@ All application code lives in `main/`. `managed_components/` contains ESP-IDF co
 | `usb_keyboard.c/h` | USB HID keyboard driver. |
 | `screenshot.c/h` | Ctrl+S screenshot capture to SD card. |
 
-### Local components
+### Components
 
-| Component | Purpose |
-|-----------|---------|
-| `components/zh4ck-usb-keyboard` | Maps USB HID keycodes to LVGL key events |
-| `components/zh4ck-w5500-ethernet` | W5500 SPI Ethernet driver for the J4 PMOD connector |
+| Component | Source | Purpose |
+|-----------|--------|---------|
+| `components/zh4ck-usb-keyboard` | [Z6543/zh4ck-usb-keyboard](https://github.com/Z6543/zh4ck-usb-keyboard) (submodule) | Maps BSP input events to LVGL keypad indev |
+| `components/zh4ck-w5500-ethernet` | local | W5500 SPI Ethernet driver for the J4 PMOD connector |
 
 ### Key patterns
 
