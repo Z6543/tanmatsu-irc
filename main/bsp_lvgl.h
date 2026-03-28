@@ -9,16 +9,6 @@
 #include "hal/lcd_types.h"
 #include "misc/lv_types.h"
 
-// Custom key codes for function keys not in lv_key_t
-#define BSP_KEY_F3  0xF3
-#define BSP_KEY_F5  0xF5
-#define BSP_KEY_F6  0xF6
-
-typedef struct {
-    uint32_t   key;
-    lv_state_t state;
-} lvgl_key_event_t;
-
 void lvgl_lock(void);
 void lvgl_unlock(void);
 lv_display_t* lvgl_get_display(void);

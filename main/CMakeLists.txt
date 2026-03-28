@@ -16,6 +16,7 @@ idf_component_register(
         "ethernet.c"
         "usb_keyboard.c"
     PRIV_REQUIRES
+        zh4ck-usb-keyboard
         esp_lcd
         esp_timer
         driver

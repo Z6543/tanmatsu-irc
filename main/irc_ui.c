@@ -1,6 +1,7 @@
 #include "irc_ui.h"
 #include "irc_client.h"
 #include "bsp_lvgl.h"
+#include "zh4ck_usb_keyboard.h"
 #include "esp_log.h"
 #include "lvgl.h"
 
@@ -275,17 +276,17 @@ static void on_key(lv_event_t* e) {
         scroll_active_channel(SCROLL_AMOUNT);
         return;
     }
-    if (key == BSP_KEY_F3) {
+    if (key == ZH4CK_KEY_F3) {
         scroll_active_channel(-SCROLL_AMOUNT);
         return;
     }
-    if (key == BSP_KEY_F5 && num_channels > 0) {
+    if (key == ZH4CK_KEY_F5 && num_channels > 0) {
         int prev = (active_idx > 0) ? active_idx - 1
                                     : num_channels - 1;
         switch_to_channel(prev);
         return;
     }
-    if (key == BSP_KEY_F6 && num_channels > 0) {
+    if (key == ZH4CK_KEY_F6 && num_channels > 0) {
         int next = (active_idx < num_channels - 1)
                        ? active_idx + 1 : 0;
         switch_to_channel(next);
