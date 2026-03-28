@@ -13,14 +13,13 @@ idf_component_register(
         "irc_menu.c"
         "irc_settings.c"
         "screenshot.c"
-        "ethernet.c"
         "usb_keyboard.c"
     PRIV_REQUIRES
         zh4ck-usb-keyboard
+        zh4ck-w5500-ethernet
         esp_lcd
         esp_timer
         driver
-        esp_eth
         esp_event
         esp_netif
         esp_psram

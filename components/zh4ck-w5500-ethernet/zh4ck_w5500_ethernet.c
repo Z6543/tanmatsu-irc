@@ -1,4 +1,4 @@
-#include "ethernet.h"
+#include "zh4ck_w5500_ethernet.h"
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"

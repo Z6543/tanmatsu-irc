@@ -40,18 +40,17 @@ static ppa_client_handle_t ppa_srm_handle;
 #include "draw/sw/lv_draw_sw_utils.h"
 #endif
 
-#include "zh4ck_usb_keyboard.h"
-
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/lock.h>
 #include <unistd.h>
+#include "zh4ck_usb_keyboard.h"
 
 static char const TAG[] = "bsp-lvgl";
 
-#define LVGL_TICK_PERIOD_MS 2
-#define LVGL_TASK_STACK_SIZE (16 * 1024)
+#define LVGL_TICK_PERIOD_MS     2
+#define LVGL_TASK_STACK_SIZE    (16 * 1024)
 #define LVGL_TE_TASK_STACK_SIZE (4 * 1024)
 
 static _lock_t lvgl_api_lock;
@@ -61,10 +60,10 @@ static size_t    draw_buffer_sz;
 static lv_area_t rotated_area;
 
 static esp_lcd_panel_handle_t panel_handle;
-static lv_display_t* display = NULL;
+static lv_display_t*          display = NULL;
 
 static SemaphoreHandle_t tearing_effect_semaphore = NULL;
-static SemaphoreHandle_t ppa_done_semaphore = NULL;
+static SemaphoreHandle_t ppa_done_semaphore       = NULL;
 
 void lvgl_lock(void) {
     _lock_acquire_recursive(&lvgl_api_lock);
@@ -78,13 +77,16 @@ lv_display_t* lvgl_get_display(void) {
     return display;
 }
 
-static lv_display_rotation_t bsp_display_rotation_to_lvgl(
-    bsp_display_rotation_t rotation) {
+static lv_display_rotation_t bsp_display_rotation_to_lvgl(bsp_display_rotation_t rotation) {
     switch (rotation) {
-        case BSP_DISPLAY_ROTATION_0:   return LV_DISPLAY_ROTATION_0;
-        case BSP_DISPLAY_ROTATION_90:  return LV_DISPLAY_ROTATION_90;
-        case BSP_DISPLAY_ROTATION_180: return LV_DISPLAY_ROTATION_180;
-        case BSP_DISPLAY_ROTATION_270: return LV_DISPLAY_ROTATION_270;
+        case BSP_DISPLAY_ROTATION_0:
+            return LV_DISPLAY_ROTATION_0;
+        case BSP_DISPLAY_ROTATION_90:
+            return LV_DISPLAY_ROTATION_90;
+        case BSP_DISPLAY_ROTATION_180:
+            return LV_DISPLAY_ROTATION_180;
+        case BSP_DISPLAY_ROTATION_270:
+            return LV_DISPLAY_ROTATION_270;
     }
     return BSP_DISPLAY_ROTATION_0;
 }
@@ -93,26 +95,21 @@ lv_display_rotation_t lvgl_get_default_rotation(void) {
     return bsp_display_rotation_to_lvgl(bsp_display_get_default_rotation());
 }
 
-lv_display_rotation_t lvgl_rotation_relative_to_default(
-    lv_display_rotation_t rotation) {
+lv_display_rotation_t lvgl_rotation_relative_to_default(lv_display_rotation_t rotation) {
     lv_display_rotation_t def = lvgl_get_default_rotation();
     return (rotation + def) % 4;
 }
 
 #ifdef CONFIG_IDF_TARGET_ESP32P4
-bool rotation_done_cb(ppa_client_handle_t ppa_handle,
-                      ppa_event_data_t* ppa_event_data,
-                      void* user_data) {
+bool rotation_done_cb(ppa_client_handle_t ppa_handle, ppa_event_data_t* ppa_event_data, void* user_data) {
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xSemaphoreGiveFromISR(ppa_done_semaphore,
-                          &xHigherPriorityTaskWoken);
+    xSemaphoreGiveFromISR(ppa_done_semaphore, &xHigherPriorityTaskWoken);
     if (xHigherPriorityTaskWoken) portYIELD_FROM_ISR();
     return false;
 }
 #endif
 
-void lvgl_flush_cb(lv_display_t* disp, lv_area_t const* area,
-                   uint8_t* px_map) {
+void lvgl_flush_cb(lv_display_t* disp, lv_area_t const* area, uint8_t* px_map) {
     lv_color_format_t     cf       = lv_display_get_color_format(disp);
     lv_display_rotation_t rotation = lv_display_get_rotation(disp);
 
@@ -165,25 +162,27 @@ void lvgl_flush_cb(lv_display_t* disp, lv_area_t const* area,
     }
 
     ppa_srm_oper_config_t ppa_srm_config = {
-        .in = {
-            .buffer         = px_map,
-            .pic_w          = w,
-            .pic_h          = h,
-            .block_w        = w,
-            .block_h        = h,
-            .block_offset_x = 0,
-            .block_offset_y = 0,
-            .srm_cm         = ppa_srm_colour,
-        },
-        .out = {
-            .buffer         = rotation_buffer,
-            .buffer_size    = draw_buffer_sz,
-            .pic_w          = rotated_w,
-            .pic_h          = rotated_h,
-            .block_offset_x = 0,
-            .block_offset_y = 0,
-            .srm_cm         = ppa_srm_colour,
-        },
+        .in =
+            {
+                .buffer         = px_map,
+                .pic_w          = w,
+                .pic_h          = h,
+                .block_w        = w,
+                .block_h        = h,
+                .block_offset_x = 0,
+                .block_offset_y = 0,
+                .srm_cm         = ppa_srm_colour,
+            },
+        .out =
+            {
+                .buffer         = rotation_buffer,
+                .buffer_size    = draw_buffer_sz,
+                .pic_w          = rotated_w,
+                .pic_h          = rotated_h,
+                .block_offset_x = 0,
+                .block_offset_y = 0,
+                .srm_cm         = ppa_srm_colour,
+            },
         .rotation_angle = ppa_srm_angle,
         .scale_x        = 1,
         .scale_y        = 1,
@@ -198,12 +197,9 @@ void lvgl_flush_cb(lv_display_t* disp, lv_area_t const* area,
         .mode = PPA_TRANS_MODE_NON_BLOCKING,
     };
 
-    ESP_ERROR_CHECK(ppa_do_scale_rotate_mirror(ppa_srm_handle,
-                                                &ppa_srm_config));
+    ESP_ERROR_CHECK(ppa_do_scale_rotate_mirror(ppa_srm_handle, &ppa_srm_config));
     xSemaphoreTake(ppa_done_semaphore, portMAX_DELAY);
-    esp_lcd_panel_draw_bitmap(panel_handle,
-                              rotated_area.x1, rotated_area.y1,
-                              rotated_area.x2 + 1, rotated_area.y2 + 1,
+    esp_lcd_panel_draw_bitmap(panel_handle, rotated_area.x1, rotated_area.y1, rotated_area.x2 + 1, rotated_area.y2 + 1,
                               rotation_buffer);
 #else
     uint32_t w_stride = lv_draw_buf_width_to_stride(w, cf);
@@ -214,16 +210,13 @@ void lvgl_flush_cb(lv_display_t* disp, lv_area_t const* area,
             case LV_DISPLAY_ROTATION_0:
                 break;
             case LV_DISPLAY_ROTATION_90:
-                lv_draw_sw_rotate(px_map, rotation_buffer,
-                                  w, h, w_stride, h_stride, rotation, cf);
+                lv_draw_sw_rotate(px_map, rotation_buffer, w, h, w_stride, h_stride, rotation, cf);
                 break;
             case LV_DISPLAY_ROTATION_180:
-                lv_draw_sw_rotate(px_map, rotation_buffer,
-                                  w, h, w_stride, w_stride, rotation, cf);
+                lv_draw_sw_rotate(px_map, rotation_buffer, w, h, w_stride, w_stride, rotation, cf);
                 break;
             case LV_DISPLAY_ROTATION_270:
-                lv_draw_sw_rotate(px_map, rotation_buffer,
-                                  w, h, w_stride, h_stride, rotation, cf);
+                lv_draw_sw_rotate(px_map, rotation_buffer, w, h, w_stride, h_stride, rotation, cf);
                 break;
         }
         px_map = rotation_buffer;
@@ -238,9 +231,7 @@ void lvgl_flush_cb(lv_display_t* disp, lv_area_t const* area,
     lv_draw_sw_rgb565_swap(px_map, lv_area_get_size(&rotated_area));
 #endif
 
-    esp_lcd_panel_draw_bitmap(panel_handle,
-                              offsetx1, offsety1,
-                              offsetx2 + 1, offsety2 + 1, px_map);
+    esp_lcd_panel_draw_bitmap(panel_handle, offsetx1, offsety1, offsetx2 + 1, offsety2 + 1, px_map);
 #endif
 }
 
@@ -268,10 +259,8 @@ static void lvgl_port_task(void* arg) {
 
 #ifdef CONFIG_BSP_LVGL_DSI_DISPLAY
 
-static bool IRAM_ATTR notify_lvgl_flush_ready(
-    esp_lcd_panel_handle_t panel,
-    esp_lcd_dpi_panel_event_data_t* edata,
-    void* user_ctx) {
+static bool IRAM_ATTR notify_lvgl_flush_ready(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t* edata,
+                                              void* user_ctx) {
     lv_display_t* disp = (lv_display_t*)user_ctx;
     lv_display_flush_ready(disp);
     return false;
@@ -279,10 +268,8 @@ static bool IRAM_ATTR notify_lvgl_flush_ready(
 
 #else
 
-static bool notify_lvgl_flush_ready(
-    esp_lcd_panel_io_handle_t panel_io,
-    esp_lcd_panel_io_event_data_t* edata,
-    void* user_ctx) {
+static bool notify_lvgl_flush_ready(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_io_event_data_t* edata,
+                                    void* user_ctx) {
     lv_display_t* disp = (lv_display_t*)user_ctx;
     lv_display_flush_ready(disp);
     return false;
@@ -298,10 +285,8 @@ static void tearing_effect_flush_task(void* arg) {
     }
 }
 
-void lvgl_init(int32_t hres, int32_t vres,
-               lcd_color_rgb_pixel_format_t colour_fmt,
-               esp_lcd_panel_handle_t lcd_panel_handle,
-               esp_lcd_panel_io_handle_t lcd_panel_io_handle,
+void lvgl_init(int32_t hres, int32_t vres, lcd_color_rgb_pixel_format_t colour_fmt,
+               esp_lcd_panel_handle_t lcd_panel_handle, esp_lcd_panel_io_handle_t lcd_panel_io_handle,
                QueueHandle_t input_event_queue) {
     panel_handle = lcd_panel_handle;
 
@@ -326,19 +311,14 @@ void lvgl_init(int32_t hres, int32_t vres,
 
     lv_display_set_rotation(display, lvgl_get_default_rotation());
 
-    uint32_t cache_line_size = cache_hal_get_cache_line_size(
-        CACHE_LL_LEVEL_EXT_MEM, CACHE_TYPE_DATA);
+    uint32_t cache_line_size = cache_hal_get_cache_line_size(CACHE_LL_LEVEL_EXT_MEM, CACHE_TYPE_DATA);
 
     draw_buffer_sz = hres * (vres / 10) * sizeof(lv_color_t);
-    void* buf1 = heap_caps_malloc(draw_buffer_sz,
-                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
+    void* buf1     = heap_caps_malloc(draw_buffer_sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
     assert(buf1);
-    void* buf2 = heap_caps_malloc(draw_buffer_sz,
-                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
+    void* buf2 = heap_caps_malloc(draw_buffer_sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
     assert(buf2);
-    rotation_buffer = heap_caps_aligned_calloc(
-        cache_line_size, 1, draw_buffer_sz,
-        MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
+    rotation_buffer = heap_caps_aligned_calloc(cache_line_size, 1, draw_buffer_sz, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
     assert(rotation_buffer);
 
 #ifdef CONFIG_IDF_TARGET_ESP32P4
@@ -353,34 +333,27 @@ void lvgl_init(int32_t hres, int32_t vres,
     ppa_event_callbacks_t ppa_srm_callbacks = {
         .on_trans_done = rotation_done_cb,
     };
-    ESP_ERROR_CHECK(ppa_client_register_event_callbacks(
-        ppa_srm_handle, &ppa_srm_callbacks));
+    ESP_ERROR_CHECK(ppa_client_register_event_callbacks(ppa_srm_handle, &ppa_srm_callbacks));
 #endif
 
-    lv_display_set_buffers(display, buf1, buf2, draw_buffer_sz,
-                           LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(display, buf1, buf2, draw_buffer_sz, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, lvgl_flush_cb);
 
-    if (bsp_display_set_tearing_effect_mode(BSP_DISPLAY_TE_V_BLANKING)
-            == ESP_OK
-        && bsp_display_get_tearing_effect_semaphore(
-               &tearing_effect_semaphore) == ESP_OK) {
-        xTaskCreate(tearing_effect_flush_task, "LVGL TE Flush",
-                    LVGL_TE_TASK_STACK_SIZE, display, 5, NULL);
+    if (bsp_display_set_tearing_effect_mode(BSP_DISPLAY_TE_V_BLANKING) == ESP_OK &&
+        bsp_display_get_tearing_effect_semaphore(&tearing_effect_semaphore) == ESP_OK) {
+        xTaskCreate(tearing_effect_flush_task, "LVGL TE Flush", LVGL_TE_TASK_STACK_SIZE, display, 5, NULL);
     } else {
 #ifdef CONFIG_BSP_LVGL_DSI_DISPLAY
         esp_lcd_dpi_panel_event_callbacks_t cbs = {
             .on_color_trans_done = notify_lvgl_flush_ready,
         };
-        ESP_ERROR_CHECK(esp_lcd_dpi_panel_register_event_callbacks(
-            panel_handle, &cbs, display));
+        ESP_ERROR_CHECK(esp_lcd_dpi_panel_register_event_callbacks(panel_handle, &cbs, display));
 #else
         if (lcd_panel_io_handle) {
             esp_lcd_panel_io_callbacks_t cbs = {
                 .on_color_trans_done = notify_lvgl_flush_ready,
             };
-            ESP_ERROR_CHECK(esp_lcd_panel_io_register_event_callbacks(
-                lcd_panel_io_handle, &cbs, display));
+            ESP_ERROR_CHECK(esp_lcd_panel_io_register_event_callbacks(lcd_panel_io_handle, &cbs, display));
         }
 #endif
     }
@@ -390,14 +363,11 @@ void lvgl_init(int32_t hres, int32_t vres,
         .name     = "lvgl_tick",
     };
     esp_timer_handle_t lvgl_tick_timer = NULL;
-    ESP_ERROR_CHECK(esp_timer_create(&lvgl_tick_timer_args,
-                                     &lvgl_tick_timer));
-    ESP_ERROR_CHECK(esp_timer_start_periodic(lvgl_tick_timer,
-                                             LVGL_TICK_PERIOD_MS * 1000));
+    ESP_ERROR_CHECK(esp_timer_create(&lvgl_tick_timer_args, &lvgl_tick_timer));
+    ESP_ERROR_CHECK(esp_timer_start_periodic(lvgl_tick_timer, LVGL_TICK_PERIOD_MS * 1000));
 
     ESP_LOGI(TAG, "Create LVGL task");
-    xTaskCreate(lvgl_port_task, "LVGL", LVGL_TASK_STACK_SIZE,
-                NULL, 2, NULL);
+    xTaskCreate(lvgl_port_task, "LVGL", LVGL_TASK_STACK_SIZE, NULL, 2, NULL);
 
     zh4ck_usb_keyboard_init(input_event_queue);
 }

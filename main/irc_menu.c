@@ -1,12 +1,11 @@
 #include "irc_menu.h"
-#include "irc_settings.h"
-#include "bsp_lvgl.h"
-#include "esp_log.h"
-#include "lvgl.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "bsp_lvgl.h"
+#include "esp_log.h"
+#include "irc_settings.h"
+#include "lvgl.h"
 
 static const char* TAG = "irc-menu";
 
@@ -21,18 +20,13 @@ static lv_obj_t* sw_tls;
 static lv_obj_t* btn_connect;
 static lv_obj_t* menu_screen;
 
-static lv_obj_t* create_field_row(lv_obj_t* parent,
-                                  const char* label_text,
-                                  lv_obj_t** out_input,
-                                  bool one_line) {
+static lv_obj_t* create_field_row(lv_obj_t* parent, const char* label_text, lv_obj_t** out_input, bool one_line) {
     lv_obj_t* row = lv_obj_create(parent);
     lv_obj_remove_style_all(row);
     lv_obj_set_width(row, lv_pct(100));
     lv_obj_set_height(row, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_gap(row, 8, 0);
 
     lv_obj_t* label = lv_label_create(row);
@@ -67,32 +61,26 @@ static void populate_fields(void) {
 }
 
 static void read_fields(void) {
-    strncpy(menu_config.server, lv_textarea_get_text(ta_server),
-            sizeof(menu_config.server) - 1);
+    strncpy(menu_config.server, lv_textarea_get_text(ta_server), sizeof(menu_config.server) - 1);
 
     const char* port_text = lv_textarea_get_text(ta_port);
-    int port = atoi(port_text);
+    int         port      = atoi(port_text);
     if (port > 0 && port <= 65535) {
         menu_config.port = (uint16_t)port;
     }
 
-    strncpy(menu_config.nickname, lv_textarea_get_text(ta_nickname),
-            sizeof(menu_config.nickname) - 1);
-    strncpy(menu_config.channel, lv_textarea_get_text(ta_channel),
-            sizeof(menu_config.channel) - 1);
+    strncpy(menu_config.nickname, lv_textarea_get_text(ta_nickname), sizeof(menu_config.nickname) - 1);
+    strncpy(menu_config.channel, lv_textarea_get_text(ta_channel), sizeof(menu_config.channel) - 1);
 
-    menu_config.use_tls =
-        lv_obj_has_state(sw_tls, LV_STATE_CHECKED);
+    menu_config.use_tls = lv_obj_has_state(sw_tls, LV_STATE_CHECKED);
 }
 
 static void on_connect_clicked(lv_event_t* e) {
     (void)e;
     read_fields();
     irc_settings_save(&menu_config);
-    ESP_LOGI(TAG, "Connect: %s:%d %s %s (TLS=%d)",
-             menu_config.server, menu_config.port,
-             menu_config.nickname, menu_config.channel,
-             menu_config.use_tls);
+    ESP_LOGI(TAG, "Connect: %s:%d %s %s (TLS=%d)", menu_config.server, menu_config.port, menu_config.nickname,
+             menu_config.channel, menu_config.use_tls);
 
     if (connect_cb) {
         connect_cb(&menu_config);
@@ -140,9 +128,7 @@ void irc_menu_init(lv_obj_t* screen, irc_menu_connect_cb_t on_connect) {
     lv_obj_set_width(tls_row, lv_pct(100));
     lv_obj_set_height(tls_row, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(tls_row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(tls_row, LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(tls_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_gap(tls_row, 8, 0);
 
     lv_obj_t* tls_label = lv_label_create(tls_row);
@@ -156,17 +142,14 @@ void irc_menu_init(lv_obj_t* screen, irc_menu_connect_cb_t on_connect) {
     btn_connect = lv_button_create(menu_screen);
     lv_obj_set_width(btn_connect, lv_pct(100));
     lv_obj_set_height(btn_connect, 44);
-    lv_obj_set_style_bg_color(btn_connect,
-                              lv_color_hex(0x2196F3), 0);
+    lv_obj_set_style_bg_color(btn_connect, lv_color_hex(0x2196F3), 0);
 
     lv_obj_t* btn_label = lv_label_create(btn_connect);
     lv_label_set_text(btn_label, "Connect");
     lv_obj_center(btn_label);
-    lv_obj_set_style_text_color(btn_label,
-                                lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_color(btn_label, lv_color_hex(0xFFFFFF), 0);
 
-    lv_obj_add_event_cb(btn_connect, on_connect_clicked,
-                        LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(btn_connect, on_connect_clicked, LV_EVENT_CLICKED, NULL);
 
     populate_fields();
 

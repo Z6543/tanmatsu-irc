@@ -1,10 +1,9 @@
 #include "screenshot.h"
-#include "sdcard.h"
-#include "esp_log.h"
-#include "lvgl.h"
-
 #include <stdio.h>
 #include <time.h>
+#include "esp_log.h"
+#include "lvgl.h"
+#include "sdcard.h"
 
 static const char* TAG = "screenshot";
 
@@ -26,19 +25,16 @@ void screenshot_save(void) {
         return;
     }
 
-    time_t t = time(NULL);
+    time_t     t       = time(NULL);
     struct tm* tm_info = localtime(&t);
-    char filename[64];
-    snprintf(filename, sizeof(filename),
-             "/sd/irc-%04d%02d%02d%02d%02d%02d.ppm",
-             tm_info->tm_year + 1900, tm_info->tm_mon + 1,
-             tm_info->tm_mday, tm_info->tm_hour,
-             tm_info->tm_min, tm_info->tm_sec);
+    char       filename[64];
+    snprintf(filename, sizeof(filename), "/sd/irc-%04d%02d%02d%02d%02d%02d.ppm", tm_info->tm_year + 1900,
+             tm_info->tm_mon + 1, tm_info->tm_mday, tm_info->tm_hour, tm_info->tm_min, tm_info->tm_sec);
 
-    uint32_t w = buf->header.w;
-    uint32_t h = buf->header.h;
+    uint32_t w      = buf->header.w;
+    uint32_t h      = buf->header.h;
     uint32_t stride = buf->header.stride;
-    uint8_t* data = buf->data;
+    uint8_t* data   = buf->data;
 
     FILE* f = fopen(filename, "wb");
     if (!f) {

@@ -1,13 +1,12 @@
 #include "irc_ui.h"
-#include "irc_client.h"
-#include "bsp_lvgl.h"
-#include "zh4ck_usb_keyboard.h"
-#include "esp_log.h"
-#include "lvgl.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "bsp_lvgl.h"
+#include "esp_log.h"
+#include "irc_client.h"
+#include "lvgl.h"
+#include "zh4ck_usb_keyboard.h"
 
 static const char* TAG = "irc-ui";
 
@@ -15,15 +14,15 @@ static const char* TAG = "irc-ui";
 #define MAX_MESSAGES 100
 
 typedef struct {
-    char name[64];
+    char      name[64];
     lv_obj_t* msg_container;
     lv_obj_t* tab_btn;
-    int msg_count;
+    int       msg_count;
 } channel_window_t;
 
 static channel_window_t channels[MAX_CHANNELS];
-static int num_channels;
-static int active_idx = -1;
+static int              num_channels;
+static int              active_idx = -1;
 
 static lv_obj_t* tab_bar;
 static lv_obj_t* status_label;
@@ -49,23 +48,19 @@ static void switch_to_channel(int idx) {
     if (idx == active_idx) return;
 
     if (active_idx >= 0 && channels[active_idx].msg_container) {
-        lv_obj_add_flag(channels[active_idx].msg_container,
-                        LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_state(channels[active_idx].tab_btn,
-                            LV_STATE_CHECKED);
+        lv_obj_add_flag(channels[active_idx].msg_container, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_state(channels[active_idx].tab_btn, LV_STATE_CHECKED);
     }
 
     active_idx = idx;
-    lv_obj_remove_flag(channels[idx].msg_container,
-                       LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(channels[idx].msg_container, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_state(channels[idx].tab_btn, LV_STATE_CHECKED);
 
     char status[128];
     snprintf(status, sizeof(status), "%s", channels[idx].name);
     lv_label_set_text(status_label, status);
 
-    lv_obj_scroll_to_y(channels[idx].msg_container,
-                       LV_COORD_MAX, LV_ANIM_OFF);
+    lv_obj_scroll_to_y(channels[idx].msg_container, LV_COORD_MAX, LV_ANIM_OFF);
 }
 
 static void on_tab_clicked(lv_event_t* e) {
@@ -105,8 +100,7 @@ static void prune_messages(channel_window_t* ch) {
     }
 }
 
-static void add_msg_to_channel(int idx, const char* nick,
-                               const char* text) {
+static void add_msg_to_channel(int idx, const char* nick, const char* text) {
     if (idx < 0 || idx >= num_channels) return;
     channel_window_t* ch = &channels[idx];
 
@@ -128,8 +122,7 @@ static void add_msg_to_channel(int idx, const char* nick,
     prune_messages(ch);
 
     if (idx == active_idx) {
-        lv_obj_scroll_to_y(ch->msg_container,
-                           LV_COORD_MAX, LV_ANIM_OFF);
+        lv_obj_scroll_to_y(ch->msg_container, LV_COORD_MAX, LV_ANIM_OFF);
     }
 }
 
@@ -150,7 +143,7 @@ typedef struct {
 
 static void add_message_async(void* data) {
     pending_msg_t* msg = (pending_msg_t*)data;
-    int idx = find_channel(msg->channel);
+    int            idx = find_channel(msg->channel);
     if (idx >= 0) {
         add_msg_to_channel(idx, msg->nick, msg->text);
     }
@@ -193,8 +186,8 @@ static void add_channel_async(void* data) {
         return;
     }
 
-    int idx = num_channels;
-    channel_window_t* ch = &channels[idx];
+    int               idx = num_channels;
+    channel_window_t* ch  = &channels[idx];
     strncpy(ch->name, pc->name, sizeof(ch->name) - 1);
     ch->msg_count = 0;
 
@@ -206,8 +199,7 @@ static void add_channel_async(void* data) {
     lv_obj_set_style_pad_ver(ch->tab_btn, 2, 0);
     lv_obj_set_style_min_width(ch->tab_btn, 60, 0);
     lv_obj_add_flag(ch->tab_btn, LV_OBJ_FLAG_CHECKABLE);
-    lv_obj_add_event_cb(ch->tab_btn, on_tab_clicked,
-                        LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(ch->tab_btn, on_tab_clicked, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t* lbl = lv_label_create(ch->tab_btn);
     lv_label_set_text(lbl, ch->name);
@@ -226,8 +218,8 @@ static void add_channel_async(void* data) {
 }
 
 static void remove_channel_async(void* data) {
-    pending_channel_t* pc = (pending_channel_t*)data;
-    int idx = find_channel(pc->name);
+    pending_channel_t* pc  = (pending_channel_t*)data;
+    int                idx = find_channel(pc->name);
     if (idx <= 0) {  // Don't remove "status" (idx 0)
         free(pc);
         return;
@@ -281,21 +273,19 @@ static void on_key(lv_event_t* e) {
         return;
     }
     if (key == ZH4CK_KEY_F5 && num_channels > 0) {
-        int prev = (active_idx > 0) ? active_idx - 1
-                                    : num_channels - 1;
+        int prev = (active_idx > 0) ? active_idx - 1 : num_channels - 1;
         switch_to_channel(prev);
         return;
     }
     if (key == ZH4CK_KEY_F6 && num_channels > 0) {
-        int next = (active_idx < num_channels - 1)
-                       ? active_idx + 1 : 0;
+        int next = (active_idx < num_channels - 1) ? active_idx + 1 : 0;
         switch_to_channel(next);
         return;
     }
 }
 
 static void on_input_ready(lv_event_t* e) {
-    lv_obj_t* ta = lv_event_get_target(e);
+    lv_obj_t*   ta   = lv_event_get_target(e);
     const char* text = lv_textarea_get_text(ta);
 
     if (!text || text[0] == '\0') return;
@@ -330,8 +320,7 @@ static void on_input_ready(lv_event_t* e) {
         esp_err_t err = irc_client_send_message(active, msg_copy);
         if (err == ESP_OK) {
             const char* nick = irc_client_get_nickname();
-            irc_ui_add_message(active, nick ? nick : "me",
-                               msg_copy);
+            irc_ui_add_message(active, nick ? nick : "me", msg_copy);
         } else {
             irc_ui_add_server_message("Failed to send message");
         }
@@ -340,8 +329,8 @@ static void on_input_ready(lv_event_t* e) {
 
 void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     back_callback = back_cb;
-    num_channels = 0;
-    active_idx = -1;
+    num_channels  = 0;
+    active_idx    = -1;
     memset(channels, 0, sizeof(channels));
     lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(screen, 2, 0);
@@ -363,11 +352,9 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     status_label = lv_label_create(screen);
     lv_label_set_text(status_label, "Connecting...");
     lv_obj_set_width(status_label, lv_pct(100));
-    lv_obj_set_style_bg_color(status_label,
-                              lv_color_hex(0x333333), 0);
+    lv_obj_set_style_bg_color(status_label, lv_color_hex(0x333333), 0);
     lv_obj_set_style_bg_opa(status_label, LV_OPA_COVER, 0);
-    lv_obj_set_style_text_color(status_label,
-                                lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_color(status_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_pad_all(status_label, 3, 0);
     lv_obj_set_height(status_label, 24);
 
@@ -377,30 +364,24 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     lv_obj_set_flex_grow(msg_panel, 1);
     lv_obj_set_width(msg_panel, lv_pct(100));
     lv_obj_set_style_border_width(msg_panel, 1, 0);
-    lv_obj_set_style_border_color(msg_panel,
-                                  lv_color_hex(0x888888), 0);
+    lv_obj_set_style_border_color(msg_panel, lv_color_hex(0x888888), 0);
     lv_obj_remove_flag(msg_panel, LV_OBJ_FLAG_SCROLLABLE);
 
     // Connection overlay (shown during connection)
     spinner_overlay = lv_obj_create(msg_panel);
     lv_obj_remove_style_all(spinner_overlay);
     lv_obj_set_size(spinner_overlay, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(spinner_overlay,
-                              lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_color(spinner_overlay, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(spinner_overlay, LV_OPA_70, 0);
     lv_obj_set_flex_flow(spinner_overlay, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(spinner_overlay, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(spinner_overlay, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_gap(spinner_overlay, 8, 0);
     lv_obj_remove_flag(spinner_overlay, LV_OBJ_FLAG_CLICKABLE);
 
     lv_obj_t* dots_label = lv_label_create(spinner_overlay);
     lv_label_set_text(dots_label, ". . .");
-    lv_obj_set_style_text_color(dots_label,
-                                lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_font(dots_label,
-                                &lv_font_montserrat_32, 0);
+    lv_obj_set_style_text_color(dots_label, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_font(dots_label, &lv_font_montserrat_32, 0);
 
     lv_anim_t anim;
     lv_anim_init(&anim);
@@ -413,33 +394,27 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
 
     lv_obj_t* spin_label = lv_label_create(spinner_overlay);
     lv_label_set_text(spin_label, "Connecting...");
-    lv_obj_set_style_text_color(spin_label,
-                                lv_color_hex(0xCCCCCC), 0);
+    lv_obj_set_style_text_color(spin_label, lv_color_hex(0xCCCCCC), 0);
 
     // Server message line
     server_label = lv_label_create(screen);
     lv_label_set_text(server_label, "");
     lv_obj_set_width(server_label, lv_pct(100));
     lv_label_set_long_mode(server_label, LV_LABEL_LONG_CLIP);
-    lv_obj_set_style_bg_color(server_label,
-                              lv_color_hex(0x1a1a2e), 0);
+    lv_obj_set_style_bg_color(server_label, lv_color_hex(0x1a1a2e), 0);
     lv_obj_set_style_bg_opa(server_label, LV_OPA_COVER, 0);
-    lv_obj_set_style_text_color(server_label,
-                                lv_color_hex(0x88CCFF), 0);
+    lv_obj_set_style_text_color(server_label, lv_color_hex(0x88CCFF), 0);
     lv_obj_set_style_pad_all(server_label, 3, 0);
     lv_obj_set_height(server_label, 22);
 
     // Text input
     input_textarea = lv_textarea_create(screen);
     lv_textarea_set_one_line(input_textarea, true);
-    lv_textarea_set_placeholder_text(input_textarea,
-                                     "Type message...");
+    lv_textarea_set_placeholder_text(input_textarea, "Type message...");
     lv_obj_set_width(input_textarea, lv_pct(100));
     lv_obj_set_height(input_textarea, 36);
-    lv_obj_add_event_cb(input_textarea, on_input_ready,
-                        LV_EVENT_READY, NULL);
-    lv_obj_add_event_cb(input_textarea, on_key,
-                        LV_EVENT_KEY, NULL);
+    lv_obj_add_event_cb(input_textarea, on_input_ready, LV_EVENT_READY, NULL);
+    lv_obj_add_event_cb(input_textarea, on_key, LV_EVENT_KEY, NULL);
 
     // Fn key hint bar with icons
     hint_bar = lv_obj_create(screen);
@@ -447,12 +422,9 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     lv_obj_set_width(hint_bar, lv_pct(100));
     lv_obj_set_height(hint_bar, 20);
     lv_obj_set_flex_flow(hint_bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(hint_bar, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(hint_bar, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_gap(hint_bar, 2, 0);
-    lv_obj_set_style_bg_color(hint_bar,
-                              lv_color_hex(0x222222), 0);
+    lv_obj_set_style_bg_color(hint_bar, lv_color_hex(0x222222), 0);
     lv_obj_set_style_bg_opa(hint_bar, LV_OPA_COVER, 0);
     lv_obj_remove_flag(hint_bar, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -460,11 +432,8 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
         const char* icon;
         const char* text;
     } hints[] = {
-        {"A:/int/icons/f1.png", "Back"},
-        {"A:/int/icons/f2.png", "PgUp"},
-        {"A:/int/icons/f3.png", "PgDn"},
-        {"A:/int/icons/f5.png", "Prev"},
-        {"A:/int/icons/f6.png", "Next"},
+        {"A:/int/icons/f1.png", "Back"}, {"A:/int/icons/f2.png", "PgUp"}, {"A:/int/icons/f3.png", "PgDn"},
+        {"A:/int/icons/f5.png", "Prev"}, {"A:/int/icons/f6.png", "Next"},
     };
     for (int i = 0; i < 5; i++) {
         if (i > 0) {
@@ -477,8 +446,7 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
         lv_image_set_scale(img, 128);
         lv_obj_t* lbl = lv_label_create(hint_bar);
         lv_label_set_text(lbl, hints[i].text);
-        lv_obj_set_style_text_color(lbl,
-                                    lv_color_hex(0x999999), 0);
+        lv_obj_set_style_text_color(lbl, lv_color_hex(0x999999), 0);
     }
 
     lv_group_t* group = lv_group_get_default();
@@ -493,8 +461,7 @@ void irc_ui_init(lv_obj_t* screen, irc_ui_back_cb_t back_cb) {
     ESP_LOGI(TAG, "IRC UI initialized (multi-channel)");
 }
 
-void irc_ui_add_message(const char* channel,
-                        const char* nick, const char* text) {
+void irc_ui_add_message(const char* channel, const char* nick, const char* text) {
     pending_msg_t* msg = calloc(1, sizeof(pending_msg_t));
     if (!msg) return;
 
@@ -552,8 +519,8 @@ void irc_ui_remove_channel(const char* channel) {
 }
 
 static void set_active_channel_async(void* data) {
-    pending_channel_t* pc = (pending_channel_t*)data;
-    int idx = find_channel(pc->name);
+    pending_channel_t* pc  = (pending_channel_t*)data;
+    int                idx = find_channel(pc->name);
     if (idx >= 0) switch_to_channel(idx);
     free(pc);
 }

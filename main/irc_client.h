@@ -5,11 +5,11 @@
 #include "esp_err.h"
 
 typedef struct {
-    char server[128];
+    char     server[128];
     uint16_t port;
-    bool use_tls;
-    char nickname[32];
-    char channel[64];
+    bool     use_tls;
+    char     nickname[32];
+    char     channel[64];
 } irc_config_t;
 
 typedef enum {
@@ -24,17 +24,15 @@ typedef enum {
 
 typedef struct {
     irc_event_type_t type;
-    char nick[32];
-    char channel[64];
-    char message[512];
+    char             nick[32];
+    char             channel[64];
+    char             message[512];
 } irc_event_t;
 
 typedef void (*irc_event_cb_t)(irc_event_t* event);
 
-esp_err_t irc_client_start(const irc_config_t* config,
-                           irc_event_cb_t callback);
-esp_err_t irc_client_send_message(const char* channel,
-                                  const char* message);
-esp_err_t irc_client_send_raw_cmd(const char* raw_line);
+esp_err_t   irc_client_start(const irc_config_t* config, irc_event_cb_t callback);
+esp_err_t   irc_client_send_message(const char* channel, const char* message);
+esp_err_t   irc_client_send_raw_cmd(const char* raw_line);
 const char* irc_client_get_nickname(void);
-void irc_client_stop(void);
+void        irc_client_stop(void);
