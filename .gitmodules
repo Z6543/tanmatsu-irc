@@ -1,0 +1,3 @@
+[submodule "components/zh4ck-usb-keyboard"]
+	path = components/zh4ck-usb-keyboard
+	url = git@github.com:Z6543/zh4ck-usb-keyboard.git
