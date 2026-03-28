@@ -1,11 +1,9 @@
 #include "irc_client.h"
-
+#include <netdb.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
-#include <netdb.h>
 #include <unistd.h>
-
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_tls.h"
@@ -33,8 +31,7 @@ static int irc_write(const char* data, size_t len) {
         int ret;
         do {
             ret = esp_tls_conn_write(tls_handle, data, len);
-        } while (ret == ESP_TLS_ERR_SSL_WANT_READ
-                 || ret == ESP_TLS_ERR_SSL_WANT_WRITE);
+        } while (ret == ESP_TLS_ERR_SSL_WANT_READ || ret == ESP_TLS_ERR_SSL_WANT_WRITE);
         return ret;
     }
     return send(plain_sock, data, len, 0);
@@ -45,8 +42,7 @@ static int irc_read(char* buf, size_t len) {
         int ret;
         do {
             ret = esp_tls_conn_read(tls_handle, buf, len);
-        } while (ret == ESP_TLS_ERR_SSL_WANT_READ
-                 || ret == ESP_TLS_ERR_SSL_WANT_WRITE);
+        } while (ret == ESP_TLS_ERR_SSL_WANT_READ || ret == ESP_TLS_ERR_SSL_WANT_WRITE);
         return ret;
     }
     return recv(plain_sock, buf, len, 0);
@@ -63,7 +59,7 @@ static void irc_close(void) {
 }
 
 static esp_err_t irc_send_raw(const char* fmt, ...) {
-    char buf[IRC_SEND_BUF_SIZE];
+    char    buf[IRC_SEND_BUF_SIZE];
     va_list args;
     va_start(args, fmt);
     int len = vsnprintf(buf, sizeof(buf), fmt, args);
@@ -84,14 +80,13 @@ static void extract_nick(const char* prefix, char* nick, size_t sz) {
         return;
     }
     const char* bang = strchr(prefix, '!');
-    size_t len = bang ? (size_t)(bang - prefix) : strlen(prefix);
+    size_t      len  = bang ? (size_t)(bang - prefix) : strlen(prefix);
     if (len >= sz) len = sz - 1;
     memcpy(nick, prefix, len);
     nick[len] = '\0';
 }
 
-static void dispatch_event(irc_event_type_t type, const char* nick,
-                           const char* channel, const char* message) {
+static void dispatch_event(irc_event_type_t type, const char* nick, const char* channel, const char* message) {
     if (!client_callback) return;
 
     irc_event_t* event = calloc(1, sizeof(irc_event_t));
@@ -104,12 +99,10 @@ static void dispatch_event(irc_event_type_t type, const char* nick,
         strncpy(event->nick, nick, sizeof(event->nick) - 1);
     }
     if (channel) {
-        strncpy(event->channel, channel,
-                sizeof(event->channel) - 1);
+        strncpy(event->channel, channel, sizeof(event->channel) - 1);
     }
     if (message) {
-        strncpy(event->message, message,
-                sizeof(event->message) - 1);
+        strncpy(event->message, message, sizeof(event->message) - 1);
     }
     client_callback(event);
     free(event);
@@ -123,14 +116,14 @@ static void handle_line(char* line) {
     char* params;
 
     if (line[0] == ':') {
-        prefix = line + 1;
+        prefix      = line + 1;
         char* space = strchr(prefix, ' ');
         if (!space) return;
         *space = '\0';
-        line = space + 1;
+        line   = space + 1;
     }
 
-    command = line;
+    command     = line;
     char* space = strchr(command, ' ');
     if (space) {
         *space = '\0';
@@ -156,7 +149,7 @@ static void handle_line(char* line) {
         extract_nick(prefix, nick, sizeof(nick));
 
         char* target = params;
-        char* trail = strchr(params, ':');
+        char* trail  = strchr(params, ':');
         if (trail) {
             // Null-terminate target, advance to message text
             char* sp = strchr(target, ' ');
@@ -183,12 +176,11 @@ static void handle_line(char* line) {
         char nick[32];
         extract_nick(prefix, nick, sizeof(nick));
         char* chan = params;
-        char* sp = strchr(chan, ' ');
+        char* sp   = strchr(chan, ' ');
         if (sp) *sp = '\0';
         char* trail = sp ? strchr(sp + 1, ':') : NULL;
         if (trail) trail++;
-        dispatch_event(IRC_EVENT_PART, nick, chan,
-                       trail ? trail : "");
+        dispatch_event(IRC_EVENT_PART, nick, chan, trail ? trail : "");
         return;
     }
 
@@ -197,8 +189,7 @@ static void handle_line(char* line) {
         extract_nick(prefix, nick, sizeof(nick));
         char* trail = strchr(params, ':');
         if (trail) trail++;
-        dispatch_event(IRC_EVENT_PART, nick, "",
-                       trail ? trail : "");
+        dispatch_event(IRC_EVENT_PART, nick, "", trail ? trail : "");
         return;
     }
 
@@ -206,8 +197,10 @@ static void handle_line(char* line) {
         char nick[32];
         extract_nick(prefix, nick, sizeof(nick));
         char* trail = strchr(params, ':');
-        if (trail) trail++;
-        else trail = params;
+        if (trail)
+            trail++;
+        else
+            trail = params;
         dispatch_event(IRC_EVENT_SERVER_MSG, nick, NULL, trail);
         return;
     }
@@ -222,8 +215,10 @@ static void handle_line(char* line) {
     // Forward numeric replies as server messages
     if (command[0] >= '0' && command[0] <= '9') {
         char* trail = strchr(params, ':');
-        if (trail) trail++;
-        else trail = params;
+        if (trail)
+            trail++;
+        else
+            trail = params;
         dispatch_event(IRC_EVENT_SERVER_MSG, NULL, NULL, trail);
         return;
     }
@@ -232,48 +227,43 @@ static void handle_line(char* line) {
 static esp_err_t irc_connect(void) {
     if (client_config.use_tls) {
         esp_tls_cfg_t cfg = {
-            .timeout_ms = 10000,
+            .timeout_ms        = 10000,
             .crt_bundle_attach = esp_crt_bundle_attach,
         };
         tls_handle = esp_tls_init();
         if (!tls_handle) return ESP_ERR_NO_MEM;
 
-        int ret = esp_tls_conn_new_sync(
-            client_config.server, strlen(client_config.server),
-            client_config.port, &cfg, tls_handle);
+        int ret = esp_tls_conn_new_sync(client_config.server, strlen(client_config.server), client_config.port, &cfg,
+                                        tls_handle);
         if (ret != 1) {
             ESP_LOGE(TAG, "TLS connection failed");
             esp_tls_conn_destroy(tls_handle);
             tls_handle = NULL;
             return ESP_FAIL;
         }
-        ESP_LOGI(TAG, "TLS connected to %s:%d",
-                 client_config.server, client_config.port);
+        ESP_LOGI(TAG, "TLS connected to %s:%d", client_config.server, client_config.port);
     } else {
         struct addrinfo hints = {
-            .ai_family = AF_INET,
+            .ai_family   = AF_INET,
             .ai_socktype = SOCK_STREAM,
         };
         struct addrinfo* result = NULL;
-        char port_str[8];
+        char             port_str[8];
         snprintf(port_str, sizeof(port_str), "%d", client_config.port);
 
-        int err = getaddrinfo(client_config.server, port_str,
-                              &hints, &result);
+        int err = getaddrinfo(client_config.server, port_str, &hints, &result);
         if (err != 0 || !result) {
             ESP_LOGE(TAG, "DNS lookup failed: %d", err);
             return ESP_FAIL;
         }
 
-        plain_sock = socket(result->ai_family, result->ai_socktype,
-                            result->ai_protocol);
+        plain_sock = socket(result->ai_family, result->ai_socktype, result->ai_protocol);
         if (plain_sock < 0) {
             freeaddrinfo(result);
             return ESP_FAIL;
         }
 
-        err = connect(plain_sock, result->ai_addr,
-                      result->ai_addrlen);
+        err = connect(plain_sock, result->ai_addr, result->ai_addrlen);
         freeaddrinfo(result);
         if (err != 0) {
             ESP_LOGE(TAG, "Socket connect failed");
@@ -281,8 +271,7 @@ static esp_err_t irc_connect(void) {
             plain_sock = -1;
             return ESP_FAIL;
         }
-        ESP_LOGI(TAG, "Connected to %s:%d",
-                 client_config.server, client_config.port);
+        ESP_LOGI(TAG, "Connected to %s:%d", client_config.server, client_config.port);
     }
 
     return ESP_OK;
@@ -292,12 +281,10 @@ static void irc_recv_loop(char* buf) {
     size_t buf_pos = 0;
 
     irc_send_raw("NICK %s\r\n", client_config.nickname);
-    irc_send_raw("USER %s 0 * :%s\r\n",
-                 client_config.nickname, client_config.nickname);
+    irc_send_raw("USER %s 0 * :%s\r\n", client_config.nickname, client_config.nickname);
 
     while (running) {
-        int n = irc_read(buf + buf_pos,
-                         IRC_RECV_BUF_SIZE - buf_pos - 1);
+        int n = irc_read(buf + buf_pos, IRC_RECV_BUF_SIZE - buf_pos - 1);
         if (n <= 0) {
             ESP_LOGW(TAG, "Connection lost (read=%d)", n);
             break;
@@ -307,7 +294,7 @@ static void irc_recv_loop(char* buf) {
 
         char* line_start = buf;
         char* crlf;
-        int line_count = 0;
+        int   line_count = 0;
         while ((crlf = strstr(line_start, "\r\n")) != NULL) {
             *crlf = '\0';
             handle_line(line_start);
@@ -329,22 +316,19 @@ static void irc_recv_task(void* arg) {
     char* buf = malloc(IRC_RECV_BUF_SIZE);
     if (!buf) {
         ESP_LOGE(TAG, "Failed to allocate receive buffer");
-        dispatch_event(IRC_EVENT_ERROR, NULL, NULL,
-                       "Out of memory");
+        dispatch_event(IRC_EVENT_ERROR, NULL, NULL, "Out of memory");
         dispatch_event(IRC_EVENT_DISCONNECTED, NULL, NULL, NULL);
         vTaskDelete(NULL);
         return;
     }
 
-    int retries = 0;
+    int      retries  = 0;
     uint32_t delay_ms = IRC_RECONNECT_MIN_MS;
 
     while (running && retries < IRC_MAX_RETRIES) {
         if (retries > 0) {
             char msg[64];
-            snprintf(msg, sizeof(msg),
-                     "Reconnecting in %lus... (attempt %d/%d)",
-                     (unsigned long)(delay_ms / 1000),
+            snprintf(msg, sizeof(msg), "Reconnecting in %lus... (attempt %d/%d)", (unsigned long)(delay_ms / 1000),
                      retries + 1, IRC_MAX_RETRIES);
             ESP_LOGI(TAG, "%s", msg);
             dispatch_event(IRC_EVENT_SERVER_MSG, NULL, NULL, msg);
@@ -358,15 +342,13 @@ static void irc_recv_task(void* arg) {
 
         esp_err_t err = irc_connect();
         if (err != ESP_OK) {
-            ESP_LOGW(TAG, "Connection failed (attempt %d/%d)",
-                     retries + 1, IRC_MAX_RETRIES);
-            dispatch_event(IRC_EVENT_ERROR, NULL, NULL,
-                           "Connection failed");
+            ESP_LOGW(TAG, "Connection failed (attempt %d/%d)", retries + 1, IRC_MAX_RETRIES);
+            dispatch_event(IRC_EVENT_ERROR, NULL, NULL, "Connection failed");
             retries++;
             continue;
         }
 
-        retries = 0;
+        retries  = 0;
         delay_ms = IRC_RECONNECT_MIN_MS;
         irc_recv_loop(buf);
         irc_close();
@@ -376,33 +358,28 @@ static void irc_recv_task(void* arg) {
     }
 
     if (retries >= IRC_MAX_RETRIES) {
-        dispatch_event(IRC_EVENT_ERROR, NULL, NULL,
-                       "Max reconnection attempts reached");
+        dispatch_event(IRC_EVENT_ERROR, NULL, NULL, "Max reconnection attempts reached");
     }
 
     free(buf);
     dispatch_event(IRC_EVENT_DISCONNECTED, NULL, NULL, NULL);
-    running = false;
+    running          = false;
     recv_task_handle = NULL;
     vTaskDelete(NULL);
 }
 
-esp_err_t irc_client_start(const irc_config_t* config,
-                           irc_event_cb_t callback) {
+esp_err_t irc_client_start(const irc_config_t* config, irc_event_cb_t callback) {
     if (running) return ESP_ERR_INVALID_STATE;
 
     memcpy(&client_config, config, sizeof(irc_config_t));
     client_callback = callback;
-    running = true;
+    running         = true;
 
-    BaseType_t ret = xTaskCreate(irc_recv_task, "irc_recv",
-                                 IRC_TASK_STACK, NULL, 5,
-                                 &recv_task_handle);
+    BaseType_t ret = xTaskCreate(irc_recv_task, "irc_recv", IRC_TASK_STACK, NULL, 5, &recv_task_handle);
     return (ret == pdPASS) ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
-esp_err_t irc_client_send_message(const char* channel,
-                                  const char* message) {
+esp_err_t irc_client_send_message(const char* channel, const char* message) {
     if (!running) return ESP_ERR_INVALID_STATE;
     return irc_send_raw("PRIVMSG %s :%s\r\n", channel, message);
 }
