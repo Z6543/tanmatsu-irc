@@ -14,6 +14,7 @@
 #include "hal/lcd_types.h"
 #include "irc_client.h"
 #include "irc_menu.h"
+#include "irc_theme.h"
 #include "irc_ui.h"
 #include "lvgl.h"
 #include "nvs_flash.h"
@@ -22,6 +23,7 @@
 #include "wear_levelling.h"
 #include "wifi_connection.h"
 #include "wifi_remote.h"
+#include "zh4ck_usb_keyboard.h"
 #include "zh4ck_w5500_ethernet.h"
 
 static char const TAG[] = "main";
@@ -87,11 +89,12 @@ static void do_back(void) {
     ESP_LOGI(TAG, "Returning to settings menu");
     irc_client_stop();
 
+    irc_theme_id_t theme_id = irc_theme_load();
     lvgl_lock();
     lv_group_t* group = lv_group_get_default();
     if (group) lv_group_remove_all_objs(group);
     lv_obj_t* menu_scr = lv_obj_create(NULL);
-    irc_menu_init(menu_scr, do_connect);
+    irc_menu_init(menu_scr, do_connect, theme_id);
     lv_screen_load(menu_scr);
     lvgl_unlock();
 }
@@ -116,10 +119,11 @@ static void connect_task(void* arg) {
 static void do_connect_async(void* arg) {
     (void)arg;
 
-    lv_group_t* group = lv_group_get_default();
+    irc_theme_id_t theme_id = irc_menu_get_theme();
+    lv_group_t*    group    = lv_group_get_default();
     if (group) lv_group_remove_all_objs(group);
     lv_obj_t* chat_screen = lv_obj_create(NULL);
-    irc_ui_init(chat_screen, do_back);
+    irc_ui_init(chat_screen, do_back, theme_id);
     lv_screen_load(chat_screen);
 
     BaseType_t ret = xTaskCreate(connect_task, "irc_connect", 8192, NULL, 5, NULL);
@@ -159,8 +163,9 @@ void app_main(void) {
     ESP_ERROR_CHECK(res);
     ESP_ERROR_CHECK(bsp_input_get_queue(&input_event_queue));
 
-    lvgl_init(display_h_res, display_v_res, display_color_format, display_lcd_panel, display_lcd_panel_io,
-              input_event_queue);
+    lvgl_init(display_h_res, display_v_res, display_color_format, display_lcd_panel, display_lcd_panel_io);
+    zh4ck_usb_keyboard_init(input_event_queue);
+    lvgl_start_task();
 
     esp_err_t usb_res = usb_keyboard_init();
     if (usb_res != ESP_OK) {
@@ -194,7 +199,7 @@ void app_main(void) {
     lv_obj_set_style_pad_gap(boot_screen, 12, 0);
 
     lv_obj_t* title = lv_label_create(boot_screen);
-    lv_label_set_text(title, "IRC Client");
+    lv_label_set_text(title, "T-IRC");
     lv_obj_set_style_text_font(title, &lv_font_montserrat_32, 0);
 
     lv_obj_t* status = lv_label_create(boot_screen);
@@ -261,11 +266,12 @@ void app_main(void) {
     }
 
     // Switch to settings menu (even without network)
+    irc_theme_id_t theme_id = irc_theme_load();
     lvgl_lock();
     lv_group_t* group = lv_group_get_default();
     if (group) lv_group_remove_all_objs(group);
     lv_obj_t* menu_scr = lv_obj_create(NULL);
-    irc_menu_init(menu_scr, do_connect);
+    irc_menu_init(menu_scr, do_connect, theme_id);
     lv_screen_load(menu_scr);
     lvgl_unlock();
 }

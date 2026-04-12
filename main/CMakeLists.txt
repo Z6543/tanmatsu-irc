@@ -12,6 +12,7 @@ idf_component_register(
         "irc_ui.c"
         "irc_menu.c"
         "irc_settings.c"
+        "irc_theme.c"
         "screenshot.c"
         "usb_keyboard.c"
     PRIV_REQUIRES
