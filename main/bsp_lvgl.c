@@ -45,7 +45,6 @@ static ppa_client_handle_t ppa_srm_handle;
 #include <stdio.h>
 #include <sys/lock.h>
 #include <unistd.h>
-#include "zh4ck_usb_keyboard.h"
 
 static char const TAG[] = "bsp-lvgl";
 
@@ -286,8 +285,7 @@ static void tearing_effect_flush_task(void* arg) {
 }
 
 void lvgl_init(int32_t hres, int32_t vres, lcd_color_rgb_pixel_format_t colour_fmt,
-               esp_lcd_panel_handle_t lcd_panel_handle, esp_lcd_panel_io_handle_t lcd_panel_io_handle,
-               QueueHandle_t input_event_queue) {
+               esp_lcd_panel_handle_t lcd_panel_handle, esp_lcd_panel_io_handle_t lcd_panel_io_handle) {
     panel_handle = lcd_panel_handle;
 
     lv_init();
@@ -365,9 +363,9 @@ void lvgl_init(int32_t hres, int32_t vres, lcd_color_rgb_pixel_format_t colour_f
     esp_timer_handle_t lvgl_tick_timer = NULL;
     ESP_ERROR_CHECK(esp_timer_create(&lvgl_tick_timer_args, &lvgl_tick_timer));
     ESP_ERROR_CHECK(esp_timer_start_periodic(lvgl_tick_timer, LVGL_TICK_PERIOD_MS * 1000));
+}
 
+void lvgl_start_task(void) {
     ESP_LOGI(TAG, "Create LVGL task");
     xTaskCreate(lvgl_port_task, "LVGL", LVGL_TASK_STACK_SIZE, NULL, 2, NULL);
-
-    zh4ck_usb_keyboard_init(input_event_queue);
 }
